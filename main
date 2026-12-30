@@ -1,0 +1,339 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- =========================================================
+-- CONFIG
+-- =========================================================
+local Config = {
+    AutoFarm = false,
+    AutoFarmDistance = 150,
+    AutoAttack = false,
+    AutoAttackRange = 30,
+    ESP = false,
+    ESPColor = Color3.fromRGB(255, 50, 50),
+    AutoCollectFruits = false,
+    FruitCollectRange = 200,
+    KillAura = false,
+    KillAuraRange = 25,
+}
+
+-- =========================================================
+-- ISLAND COORDINATES (update per game version)
+-- =========================================================
+local Islands = {
+    ["Start Island"] = Vector3.new(1060, 16, 1430),
+    ["Marine Fortress"] = Vector3.new(-2170, 45, -190),
+    ["Middle Town"] = Vector3.new(-670, 16, 1160),
+    ["Jungle"] = Vector3.new(-1440, 36, 220),
+    ["Pirate Village"] = Vector3.new(-1200, 20, 350),
+    ["Desert"] = Vector3.new(500, 20, 1750),
+    ["Snow Island"] = Vector3.new(1250, 40, -1300),
+    ["Marineford"] = Vector3.new(-2300, 50, -2100),
+    ["Prison"] = Vector3.new(-2200, 80, -1000),
+    ["Colosseum"] = Vector3.new(-1800, 30, -3000),
+    ["Magma Village"] = Vector3.new(-2600, 30, 1300),
+    ["Underwater City"] = Vector3.new(-3200, -200, 700),
+    ["Fountain City"] = Vector3.new(600, 100, 3500),
+    ["Kingdom of Rose"] = Vector3.new(1400, 150, 2700),
+    ["Haunted Castle"] = Vector3.new(2100, 130, 2800),
+    ["Ice Castle"] = Vector3.new(1250, 130, -1300),
+    ["Hot and Cold"] = Vector3.new(1800, 110, -1000),
+}
+
+-- =========================================================
+-- UTIL
+-- =========================================================
+local function getCharacter()
+    return LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+end
+
+local function getRoot()
+    local char = getCharacter()
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function distance(a, b)
+    return (a - b).Magnitude
+end
+
+-- =========================================================
+-- ESP
+-- =========================================================
+local ESPConnections = {}
+
+local function removeESP()
+    for _, conn in pairs(ESPConnections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    ESPConnections = {}
+    for _, v in pairs(Workspace:GetDescendants()) do
+        if v:IsA("BillboardGui") and v.Name == "ChickenESP" then
+            v:Destroy()
+        end
+    end
+end
+
+local function addESP(player)
+    if player == LocalPlayer then return end
+    local char = player.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    local gui = Instance.new("BillboardGui")
+    gui.Name = "ChickenESP"
+    gui.Adornee = root
+    gui.Size = UDim2.new(0, 100, 0, 30)
+    gui.StudsOffset = Vector3.new(0, 3, 0)
+    gui.AlwaysOnTop = true
+    gui.Parent = root
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Config.ESPColor
+    label.TextStrokeTransparency = 0
+    label.Font = Enum.Font.SourceSansBold
+    label.TextSize = 14
+    label.Text = player.Name
+    label.Parent = gui
+
+    local conn = RunService.RenderStepped:Connect(function()
+        if not root or not root.Parent then
+            gui:Destroy()
+            conn:Disconnect()
+            return
+        end
+        label.Text = player.Name .. " | " .. tostring(math.floor(distance(root.Position, Camera.CFrame.Position))) .. "m"
+    end)
+    table.insert(ESPConnections, conn)
+end
+
+local function refreshESP()
+    removeESP()
+    if not Config.ESP then return end
+    for _, p in pairs(Players:GetPlayers()) do
+        addESP(p)
+    end
+end
+
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function()
+        task.wait(1)
+        if Config.ESP then addESP(p) end
+    end)
+end)
+
+-- =========================================================
+-- AUTO FARM
+-- =========================================================
+local function getNearestNPC()
+    local root = getRoot()
+    if not root then return nil end
+    local best, bestDist = nil, math.huge
+    for _, v in pairs(Workspace:GetDescendants()) do
+        if v:IsA("Model") and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") then
+            if v ~= LocalPlayer.Character then
+                local d = distance(root.Position, v.HumanoidRootPart.Position)
+                if d < bestDist and d < Config.AutoFarmDistance then
+                    best, bestDist = v, d
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function autoFarmLoop()
+    while Config.AutoFarm do
+        task.wait(0.5)
+        local root = getRoot()
+        if not root then continue end
+        local npc = getNearestNPC()
+        if npc then
+            root.CFrame = CFrame.new(npc.HumanoidRootPart.Position + Vector3.new(0, 5, 0))
+        end
+    end
+end
+
+-- =========================================================
+-- AUTO ATTACK
+-- =========================================================
+local function autoAttackLoop()
+    while Config.AutoAttack do
+        task.wait(0.2)
+        local root = getRoot()
+        if not root then continue end
+        for _, v in pairs(Workspace:GetDescendants()) do
+            if v:IsA("Model") and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") then
+                if v ~= LocalPlayer.Character then
+                    local d = distance(root.Position, v.HumanoidRootPart.Position)
+                    if d < Config.AutoAttackRange and v.Humanoid.Health > 0 then
+                        local tool = LocalPlayer.Backpack:FindFirstChildOfClass("Tool") or LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                        if tool then tool:Activate() end
+                        break
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- =========================================================
+-- KILL AURA
+-- =========================================================
+local function killAuraLoop()
+    while Config.KillAura do
+        task.wait(0.1)
+        local root = getRoot()
+        if not root then continue end
+        for _, v in pairs(Workspace:GetDescendants()) do
+            if v:IsA("Model") and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") then
+                if v ~= LocalPlayer.Character then
+                    local d = distance(root.Position, v.HumanoidRootPart.Position)
+                    if d < Config.KillAuraRange and v.Humanoid.Health > 0 then
+                        local tool = LocalPlayer.Backpack:FindFirstChildOfClass("Tool") or LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                        if tool then tool:Activate() end
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- =========================================================
+-- FRUIT COLLECTOR
+-- =========================================================
+local function fruitCollectLoop()
+    while Config.AutoCollectFruits do
+        task.wait(0.5)
+        local root = getRoot()
+        if not root then continue end
+        for _, v in pairs(Workspace:GetDescendants()) do
+            if v:IsA("Tool") and v:FindFirstChild("Handle") then
+                local d = distance(root.Position, v.Handle.Position)
+                if d < Config.FruitCollectRange then
+                    root.CFrame = CFrame.new(v.Handle.Position + Vector3.new(0, 3, 0))
+                end
+            end
+        end
+    end
+end
+
+-- =========================================================
+-- TELEPORT
+-- =========================================================
+local function teleportToIsland(name)
+    local pos = Islands[name]
+    if not pos then return end
+    local root = getRoot()
+    if not root then return end
+    local tween = TweenService:Create(root, TweenInfo.new(1), {CFrame = CFrame.new(pos)})
+    tween:Play()
+end
+
+-- =========================================================
+-- GUI
+-- =========================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ChickenHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 300, 0, 420)
+Main.Position = UDim2.new(0, 20, 0, 20)
+Main.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Main.BorderSizePixel = 0
+Main.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+Title.Text = "Chicken Hub"
+Title.TextColor3 = Color3.fromRGB(0, 0, 0)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 18
+Title.Parent = Main
+
+local function makeToggle(text, y, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -20, 0, 30)
+    btn.Position = UDim2.new(0, 10, 0, y)
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Text = text .. ": OFF"
+    btn.Font = Enum.Font.SourceSans
+    btn.TextSize = 14
+    btn.Parent = Main
+    local state = false
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        btn.Text = text .. ": " .. (state and "ON" or "OFF")
+        callback(state)
+    end)
+    return btn
+end
+
+makeToggle("Auto Farm", 40, function(v)
+    Config.AutoFarm = v
+    if v then task.spawn(autoFarmLoop) end
+end)
+
+makeToggle("Auto Attack", 80, function(v)
+    Config.AutoAttack = v
+    if v then task.spawn(autoAttackLoop) end
+end)
+
+makeToggle("Kill Aura", 120, function(v)
+    Config.KillAura = v
+    if v then task.spawn(killAuraLoop) end
+end)
+
+makeToggle("Auto Collect Fruits", 160, function(v)
+    Config.AutoCollectFruits = v
+    if v then task.spawn(fruitCollectLoop) end
+end)
+
+makeToggle("ESP", 200, function(v)
+    Config.ESP = v
+    refreshESP()
+end)
+
+local TPBox = Instance.new("TextBox")
+TPBox.Size = UDim2.new(1, -20, 0, 30)
+TPBox.Position = UDim2.new(0, 10, 0, 240)
+TPBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+TPBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+TPBox.PlaceholderText = "Island name..."
+TPBox.Text = ""
+TPBox.Parent = Main
+
+local TPBtn = Instance.new("TextButton")
+TPBtn.Size = UDim2.new(1, -20, 0, 30)
+TPBtn.Position = UDim2.new(0, 10, 0, 275)
+TPBtn.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+TPBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+TPBtn.Text = "Teleport"
+TPBtn.Font = Enum.Font.SourceSansBold
+TPBtn.Parent = Main
+TPBtn.MouseButton1Click:Connect(function()
+    teleportToIsland(TPBox.Text)
+end)
+
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.new(0, 30, 0, 30)
+Close.Position = UDim2.new(1, -35, 0, 0)
+Close.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+Close.Text = "X"
+Close.TextColor3 = Color3.fromRGB(255, 255, 255)
+Close.Parent = Main
+Close.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+print("[Chicken Hub] Loaded. Made by tinp studios.")
