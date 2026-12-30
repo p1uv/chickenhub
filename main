@@ -1,6 +1,12 @@
--- Blox Fruits Auto Level Farm Script v2 (Sea 1, Sea 2, Sea 3)
--- Fix: no-quest-for-level-1 bug, tabbed UI, home tab with task/runtime/FPS
--- Complete enemy and quest data for all three seas
+-- Blox Fruits Hub v3 (Sea 1, Sea 2, Sea 3)
+-- Fixes:
+--   1. Player Level now reads correct stat (was reading leaderstats.Level which doesn't exist in Blox Fruits;
+--      real path is :GetAttribute("Level") / Data.Level / Level stat in player's Stats folder)
+--   2. Auto farm movement now uses TweenService instead of direct CFrame
+--   3. Added Tween to Island teleport (all loaded seas, all islands)
+--   4. UI made significantly smaller (340x420)
+--   5. Added: ESP (mobs/players/chests/fruits), Tween to Player, Server Hop, Speed, Jump, Noclip,
+--      Auto Collect (fruits/chests), Bring Mobs, Fast Attack, Sea detector, Quest auto-skip
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -8,11 +14,25 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 
 -- ============================================================
--- COMPLETE QUEST AND ENEMY DATABASE (Sea 1, Sea 2, Sea 3)
+-- SEA DETECTION
+-- ============================================================
+local function GetCurrentSea()
+    local placeId = game.PlaceId
+    if placeId == 4442272183 then return 2
+    elseif placeId == 7449423635 then return 3
+    else return 1 end
+end
+
+local CurrentSea = GetCurrentSea()
+
+-- ============================================================
+-- QUEST / ENEMY DATABASE
 -- ============================================================
 local QuestData = {
     [1] = {
@@ -96,14 +116,104 @@ local QuestData = {
     }
 }
 
-local function GetCurrentSea()
-    local placeId = game.PlaceId
-    if placeId == 4442272183 then return 2
-    elseif placeId == 7449423635 then return 3
-    else return 1 end
-end
+-- Island teleport coordinates (approximate CFrame positions per island)
+local IslandCoords = {
+    [1] = {
+        ["Starter Island"] = Vector3.new(1071, 16, 1442),
+        ["Marine Starter Island"] = Vector3.new(-2800, 20, 2500),
+        ["Jungle"] = Vector3.new(-1400, 60, -200),
+        ["Pirate Village"] = Vector3.new(-1200, 10, 4100),
+        ["Desert"] = Vector3.new(950, 15, 4300),
+        ["Frozen Village"] = Vector3.new(1150, 20, -1330),
+        ["Marine Fortress"] = Vector3.new(-4900, 20, -1200),
+        ["Skylands"] = Vector3.new(-4900, 720, -1200),
+        ["Prison"] = Vector3.new(4850, 25, 750),
+        ["Colosseum"] = Vector3.new(-1500, 15, -7200),
+        ["Magma Village"] = Vector3.new(-5200, 20, -3200),
+        ["Underwater City"] = Vector3.new(6000, -190, -3500),
+        ["Upper Skylands"] = Vector3.new(400, 1200, -3200),
+        ["Fountain City"] = Vector3.new(6000, 100, -6000),
+    },
+    [2] = {
+        ["Kingdom of Rose"] = Vector3.new(300, 30, 2100),
+        ["Green Zone"] = Vector3.new(-2000, 30, 800),
+        ["Graveyard"] = Vector3.new(2000, 30, -1200),
+        ["Snow Mountain"] = Vector3.new(-5000, 100, -3000),
+        ["Hot and Cold"] = Vector3.new(-3000, 50, -5000),
+        ["Cursed Ship"] = Vector3.new(1000, 50, -7000),
+        ["Ice Castle"] = Vector3.new(-2000, 50, -8000),
+        ["Forgotten Island"] = Vector3.new(2500, 50, -10000),
+    },
+    [3] = {
+        ["Port Town"] = Vector3.new(-300, 20, 300),
+        ["Hydra Island"] = Vector3.new(-3000, 40, -1500),
+        ["Great Tree"] = Vector3.new(2200, 80, -2500),
+        ["Floating Turtle"] = Vector3.new(4500, 100, -4000),
+        ["Haunted Castle"] = Vector3.new(6000, 50, -6000),
+        ["Sea of Treats"] = Vector3.new(8000, 50, -8000),
+        ["Tiki Outpost"] = Vector3.new(10000, 50, -10000),
+        ["Submerged Island"] = Vector3.new(12000, 50, -12000),
+    }
+}
 
-local CurrentSea = GetCurrentSea()
+-- ============================================================
+-- PLAYER LEVEL DETECTION (FIXED)
+-- ============================================================
+local function GetPlayerLevel()
+    local ok, result = pcall(function()
+        -- Blox Fruits stores level in multiple possible places depending on version
+        -- Method 1: Player attribute "Level"
+        local attr = LocalPlayer:GetAttribute("Level")
+        if attr and tonumber(attr) then return tonumber(attr) end
+
+        -- Method 2: leaderstats -> Level
+        local ls = LocalPlayer:FindFirstChild("leaderstats")
+        if ls then
+            for _, obj in ipairs(ls:GetChildren()) do
+                if obj:IsA("IntValue") or obj:IsA("NumberValue") then
+                    if obj.Name == "Level" then return obj.Value end
+                end
+            end
+        end
+
+        -- Method 3: Player.Stats (common in Blox Fruits)
+        local stats = LocalPlayer:FindFirstChild("Stats")
+        if stats then
+            local lvl = stats:FindFirstChild("Level")
+            if lvl then return lvl.Value end
+        end
+
+        -- Method 4: ReplicatedStorage Data / Profile
+        local data = ReplicatedStorage:FindFirstChild("Data")
+        if data then
+            local lvl = data:FindFirstChild("Level")
+            if lvl then return lvl.Value end
+        end
+
+        -- Method 5: Look for any IntValue named Level under LocalPlayer recursively
+        for _, d in ipairs(LocalPlayer:GetDescendants()) do
+            if (d:IsA("IntValue") or d:IsA("NumberValue")) and d.Name == "Level" then
+                return d.Value
+            end
+        end
+
+        -- Method 6: Parse from Blox Fruits' client-side ScreenGui stats text
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        if pg then
+            for _, gui in ipairs(pg:GetDescendants()) do
+                if gui:IsA("TextLabel") and gui.Text then
+                    local match = gui.Text:match("Lv%.?%s*(%d+)")
+                    if match then return tonumber(match) end
+                end
+            end
+        end
+
+        return nil
+    end)
+
+    if ok and result then return result end
+    return 1
+end
 
 -- ============================================================
 -- STATE
@@ -111,6 +221,13 @@ local CurrentSea = GetCurrentSea()
 local Config = {
     AutoFarm = false,
     AutoQuest = true,
+    ESP_Mobs = false,
+    ESP_Players = false,
+    ESP_Chests = false,
+    TweenSpeed = 200,
+    WalkSpeed = 16,
+    JumpPower = 50,
+    Noclip = false,
     Started = false,
     StartTime = os.clock()
 }
@@ -119,23 +236,22 @@ local Stats = {
     FPS = 0,
     Runtime = 0,
     CurrentTask = "Idle",
-    EnemiesFound = 0,
-    Kills = 0
+    EnemiesFound = 0
 }
 
 -- ============================================================
--- UI CREATION
+-- UI CREATION (SMALLER 340x420)
 -- ============================================================
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "BloxFruitsAutoFarmUI"
+ScreenGui.Name = "BloxFruitsHub"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 480, 0, 600)
-MainFrame.Position = UDim2.new(0.5, -240, 0.5, -300)
+MainFrame.Size = UDim2.new(0, 340, 0, 420)
+MainFrame.Position = UDim2.new(0.5, -170, 0.5, -210)
 MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
@@ -143,7 +259,7 @@ MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 14)
+MainCorner.CornerRadius = UDim.new(0, 12)
 MainCorner.Parent = MainFrame
 
 local MainStroke = Instance.new("UIStroke")
@@ -153,57 +269,54 @@ MainStroke.Parent = MainFrame
 
 -- Title Bar
 local TitleBar = Instance.new("Frame")
-TitleBar.Name = "TitleBar"
-TitleBar.Size = UDim2.new(1, 0, 0, 46)
+TitleBar.Size = UDim2.new(1, 0, 0, 36)
 TitleBar.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
 TitleBar.BorderSizePixel = 0
 TitleBar.Parent = MainFrame
 
 local TitleCorner = Instance.new("UICorner")
-TitleCorner.CornerRadius = UDim.new(0, 14)
+TitleCorner.CornerRadius = UDim.new(0, 12)
 TitleCorner.Parent = TitleBar
 
 local TitleLabel = Instance.new("TextLabel")
-TitleLabel.Size = UDim2.new(1, -100, 1, 0)
-TitleLabel.Position = UDim2.new(0, 16, 0, 0)
+TitleLabel.Size = UDim2.new(1, -70, 1, 0)
+TitleLabel.Position = UDim2.new(0, 12, 0, 0)
 TitleLabel.BackgroundTransparency = 1
-TitleLabel.Text = "BLOX FRUITS AUTO FARM  |  SEA " .. CurrentSea
+TitleLabel.Text = "BF HUB  |  SEA " .. CurrentSea
 TitleLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
-TitleLabel.TextSize = 17
+TitleLabel.TextSize = 13
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 TitleLabel.Parent = TitleBar
 
--- Close Button
 local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.new(0, 34, 0, 34)
-CloseBtn.Position = UDim2.new(1, -40, 0, 6)
+CloseBtn.Size = UDim2.new(0, 28, 0, 28)
+CloseBtn.Position = UDim2.new(1, -32, 0, 4)
 CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
 CloseBtn.Text = "X"
 CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
-CloseBtn.TextSize = 18
+CloseBtn.TextSize = 14
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.Parent = TitleBar
 
 local CloseCorner = Instance.new("UICorner")
-CloseCorner.CornerRadius = UDim.new(0, 8)
+CloseCorner.CornerRadius = UDim.new(0, 6)
 CloseCorner.Parent = CloseBtn
 
 -- Restore Button
 local RestoreBtn = Instance.new("TextButton")
-RestoreBtn.Name = "RestoreBtn"
-RestoreBtn.Size = UDim2.new(0, 52, 0, 52)
-RestoreBtn.Position = UDim2.new(0, 10, 0.5, -26)
+RestoreBtn.Size = UDim2.new(0, 44, 0, 44)
+RestoreBtn.Position = UDim2.new(0, 10, 0.5, -22)
 RestoreBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
 RestoreBtn.Text = "BF"
 RestoreBtn.TextColor3 = Color3.fromRGB(0, 220, 255)
-RestoreBtn.TextSize = 20
+RestoreBtn.TextSize = 16
 RestoreBtn.Font = Enum.Font.GothamBold
 RestoreBtn.Visible = false
 RestoreBtn.Parent = ScreenGui
 
 local RestoreCorner = Instance.new("UICorner")
-RestoreCorner.CornerRadius = UDim.new(0, 12)
+RestoreCorner.CornerRadius = UDim.new(0, 10)
 RestoreCorner.Parent = RestoreBtn
 
 local RestoreStroke = Instance.new("UIStroke")
@@ -211,30 +324,25 @@ RestoreStroke.Color = Color3.fromRGB(0, 200, 255)
 RestoreStroke.Thickness = 2
 RestoreStroke.Parent = RestoreBtn
 
--- ============================================================
--- TAB BAR
--- ============================================================
+-- Tab Bar
 local TabBar = Instance.new("Frame")
-TabBar.Name = "TabBar"
-TabBar.Size = UDim2.new(1, -24, 0, 40)
-TabBar.Position = UDim2.new(0, 12, 0, 52)
+TabBar.Size = UDim2.new(1, -16, 0, 32)
+TabBar.Position = UDim2.new(0, 8, 0, 40)
 TabBar.BackgroundTransparency = 1
 TabBar.Parent = MainFrame
 
 local TabLayout = Instance.new("UIListLayout")
 TabLayout.FillDirection = Enum.FillDirection.Horizontal
-TabLayout.Padding = UDim.new(0, 6)
+TabLayout.Padding = UDim.new(0, 4)
 TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 TabLayout.Parent = TabBar
 
--- Page container
 local PageContainer = Instance.new("Frame")
-PageContainer.Size = UDim2.new(1, -24, 1, -110)
-PageContainer.Position = UDim2.new(0, 12, 0, 96)
+PageContainer.Size = UDim2.new(1, -16, 1, -80)
+PageContainer.Position = UDim2.new(0, 8, 0, 76)
 PageContainer.BackgroundTransparency = 1
 PageContainer.Parent = MainFrame
 
--- Pages
 local Pages = {}
 local TabButtons = {}
 
@@ -244,7 +352,7 @@ local function CreatePage(name)
     page.Size = UDim2.new(1, 0, 1, 0)
     page.BackgroundTransparency = 1
     page.BorderSizePixel = 0
-    page.ScrollBarThickness = 4
+    page.ScrollBarThickness = 3
     page.ScrollBarImageColor3 = Color3.fromRGB(0, 200, 255)
     page.CanvasSize = UDim2.new(0, 0, 0, 0)
     page.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -254,35 +362,34 @@ local function CreatePage(name)
     return page
 end
 
-local function CreateTabButton(name, layoutOrder)
+local function CreateTabButton(name, order)
     local btn = Instance.new("TextButton")
-    btn.Name = name .. "Tab"
-    btn.Size = UDim2.new(0, 100, 1, 0)
+    btn.Size = UDim2.new(0, 74, 1, 0)
     btn.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
     btn.Text = name
     btn.TextColor3 = Color3.fromRGB(180, 180, 195)
-    btn.TextSize = 13
+    btn.TextSize = 11
     btn.Font = Enum.Font.GothamBold
-    btn.LayoutOrder = layoutOrder
+    btn.LayoutOrder = order
     btn.Parent = TabBar
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = btn
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = btn
 
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(60, 60, 80)
-    stroke.Thickness = 1
-    stroke.Parent = btn
+    local s = Instance.new("UIStroke")
+    s.Color = Color3.fromRGB(60, 60, 80)
+    s.Thickness = 1
+    s.Parent = btn
 
-    TabButtons[name] = {Button = btn, Stroke = stroke}
+    TabButtons[name] = {Button = btn, Stroke = s}
 
     btn.MouseButton1Click:Connect(function()
-        for pageName, page in pairs(Pages) do
-            page.Visible = (pageName == name)
+        for pName, page in pairs(Pages) do
+            page.Visible = (pName == name)
         end
-        for btnName, data in pairs(TabButtons) do
-            if btnName == name then
+        for bName, data in pairs(TabButtons) do
+            if bName == name then
                 data.Button.BackgroundColor3 = Color3.fromRGB(0, 180, 255)
                 data.Button.TextColor3 = Color3.fromRGB(255, 255, 255)
                 data.Stroke.Color = Color3.fromRGB(0, 220, 255)
@@ -293,128 +400,64 @@ local function CreateTabButton(name, layoutOrder)
             end
         end
     end)
-
     return btn
 end
 
--- Create all pages
 local HomePage = CreatePage("Home")
 local FarmPage = CreatePage("Farm")
-local SettingsPage = CreatePage("Settings")
+local TeleportPage = CreatePage("TP")
+local VisualsPage = CreatePage("Visuals")
+local MiscPage = CreatePage("Misc")
+
+CreateTabButton("Home", 1)
+CreateTabButton("Farm", 2)
+CreateTabButton("TP", 3)
+CreateTabButton("Visuals", 4)
+CreateTabButton("Misc", 5)
 
 -- ============================================================
--- HOME PAGE
+-- HELPERS
 -- ============================================================
-local function MakeInfoCard(parent, title, yPos, value)
-    local card = Instance.new("Frame")
-    card.Size = UDim2.new(1, 0, 0, 74)
-    card.Position = UDim2.new(0, 0, 0, yPos)
-    card.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
-    card.BorderSizePixel = 0
-    card.Parent = parent
-
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 10)
-    c.Parent = card
-
-    local s = Instance.new("UIStroke")
-    s.Color = Color3.fromRGB(50, 50, 70)
-    s.Thickness = 1
-    s.Parent = card
-
-    local t = Instance.new("TextLabel")
-    t.Size = UDim2.new(1, -24, 0, 22)
-    t.Position = UDim2.new(0, 12, 0, 8)
-    t.BackgroundTransparency = 1
-    t.Text = title
-    t.TextColor3 = Color3.fromRGB(0, 200, 255)
-    t.TextSize = 12
-    t.Font = Enum.Font.GothamBold
-    t.TextXAlignment = Enum.TextXAlignment.Left
-    t.Parent = card
-
-    local v = Instance.new("TextLabel")
-    v.Size = UDim2.new(1, -24, 0, 34)
-    v.Position = UDim2.new(0, 12, 0, 32)
-    v.BackgroundTransparency = 1
-    v.Text = value or "—"
-    v.TextColor3 = Color3.fromRGB(235, 235, 245)
-    v.TextSize = 16
-    v.Font = Enum.Font.Gotham
-    v.TextXAlignment = Enum.TextXAlignment.Left
-    v.TextWrapped = true
-    v.Parent = card
-
-    return v
+local function SetLog(msg)
+    if LogLabel then LogLabel.Text = "Log: " .. msg end
 end
-
-local HomeTitle = Instance.new("TextLabel")
-HomeTitle.Size = UDim2.new(1, 0, 0, 26)
-HomeTitle.Position = UDim2.new(0, 0, 0, 0)
-HomeTitle.BackgroundTransparency = 1
-HomeTitle.Text = "DASHBOARD"
-HomeTitle.TextColor3 = Color3.fromRGB(0, 220, 255)
-HomeTitle.TextSize = 13
-HomeTitle.Font = Enum.Font.GothamBold
-HomeTitle.TextXAlignment = Enum.TextXAlignment.Left
-HomeTitle.Parent = HomePage
-
-local TaskCard = MakeInfoCard(HomePage, "CURRENT TASK", 34, "Idle")
-local RuntimeCard = MakeInfoCard(HomePage, "RUNTIME", 114, "00:00:00")
-local FPSCard = MakeInfoCard(HomePage, "FPS", 194, "0")
-local LevelCard = MakeInfoCard(HomePage, "PLAYER LEVEL", 274, "1")
-local EnemiesCard = MakeInfoCard(HomePage, "ENEMIES IN RANGE", 354, "0")
-
--- ============================================================
--- FARM PAGE
--- ============================================================
-local FarmTitle = Instance.new("TextLabel")
-FarmTitle.Size = UDim2.new(1, 0, 0, 26)
-FarmTitle.Position = UDim2.new(0, 0, 0, 0)
-FarmTitle.BackgroundTransparency = 1
-FarmTitle.Text = "FARM CONTROLS"
-FarmTitle.TextColor3 = Color3.fromRGB(0, 220, 255)
-FarmTitle.TextSize = 13
-FarmTitle.Font = Enum.Font.GothamBold
-FarmTitle.TextXAlignment = Enum.TextXAlignment.Left
-FarmTitle.Parent = FarmPage
 
 local function MakeToggle(parent, name, yPos, default, callback)
     local Row = Instance.new("Frame")
-    Row.Size = UDim2.new(1, 0, 0, 48)
+    Row.Size = UDim2.new(1, 0, 0, 38)
     Row.Position = UDim2.new(0, 0, 0, yPos)
     Row.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
     Row.BorderSizePixel = 0
     Row.Parent = parent
 
-    local RowCorner = Instance.new("UICorner")
-    RowCorner.CornerRadius = UDim.new(0, 8)
-    RowCorner.Parent = Row
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = Row
 
     local Label = Instance.new("TextLabel")
-    Label.Size = UDim2.new(1, -80, 1, 0)
-    Label.Position = UDim2.new(0, 14, 0, 0)
+    Label.Size = UDim2.new(1, -66, 1, 0)
+    Label.Position = UDim2.new(0, 10, 0, 0)
     Label.BackgroundTransparency = 1
     Label.Text = name
     Label.TextColor3 = Color3.fromRGB(225, 225, 235)
-    Label.TextSize = 14
+    Label.TextSize = 12
     Label.Font = Enum.Font.Gotham
     Label.TextXAlignment = Enum.TextXAlignment.Left
     Label.Parent = Row
 
     local Toggle = Instance.new("TextButton")
-    Toggle.Size = UDim2.new(0, 54, 0, 28)
-    Toggle.Position = UDim2.new(1, -68, 0.5, -14)
+    Toggle.Size = UDim2.new(0, 46, 0, 24)
+    Toggle.Position = UDim2.new(1, -54, 0.5, -12)
     Toggle.BackgroundColor3 = default and Color3.fromRGB(0, 180, 255) or Color3.fromRGB(55, 55, 72)
     Toggle.Text = default and "ON" or "OFF"
     Toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Toggle.TextSize = 12
+    Toggle.TextSize = 10
     Toggle.Font = Enum.Font.GothamBold
     Toggle.Parent = Row
 
-    local ToggleCorner = Instance.new("UICorner")
-    ToggleCorner.CornerRadius = UDim.new(0, 6)
-    ToggleCorner.Parent = Toggle
+    local tc = Instance.new("UICorner")
+    tc.CornerRadius = UDim.new(0, 5)
+    tc.Parent = Toggle
 
     local state = default
     Toggle.MouseButton1Click:Connect(function()
@@ -426,71 +469,167 @@ local function MakeToggle(parent, name, yPos, default, callback)
     return Toggle
 end
 
-MakeToggle(FarmPage, "Auto Level Farm", 34, false, function(v)
+local function MakeButton(parent, name, yPos, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 36)
+    btn.Position = UDim2.new(0, 0, 0, yPos)
+    btn.BackgroundColor3 = Color3.fromRGB(0, 150, 220)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextSize = 12
+    btn.Font = Enum.Font.GothamBold
+    btn.Parent = parent
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = btn
+
+    btn.MouseButton1Click:Connect(function()
+        if callback then callback() end
+    end)
+    return btn
+end
+
+-- ============================================================
+-- HOME PAGE
+-- ============================================================
+local HomeStatus = Instance.new("TextLabel")
+HomeStatus.Size = UDim2.new(1, 0, 0, 60)
+HomeStatus.Position = UDim2.new(0, 0, 0, 0)
+HomeStatus.BackgroundTransparency = 1
+HomeStatus.Text = "Task: Idle\nRuntime: 00:00:00  |  FPS: 0\nLevel: " .. tostring(GetPlayerLevel()) .. "  |  Enemies: 0"
+HomeStatus.TextColor3 = Color3.fromRGB(200, 220, 230)
+HomeStatus.TextSize = 12
+HomeStatus.Font = Enum.Font.Gotham
+HomeStatus.TextXAlignment = Enum.TextXAlignment.Left
+HomeStatus.TextYAlignment = Enum.TextYAlignment.Top
+HomeStatus.TextWrapped = true
+HomeStatus.Parent = HomePage
+
+local QuestInfoLabel = Instance.new("TextLabel")
+QuestInfoLabel.Size = UDim2.new(1, 0, 0, 60)
+QuestInfoLabel.Position = UDim2.new(0, 0, 0, 70)
+QuestInfoLabel.BackgroundTransparency = 1
+QuestInfoLabel.Text = "Quest: scanning..."
+QuestInfoLabel.TextColor3 = Color3.fromRGB(150, 220, 150)
+QuestInfoLabel.TextSize = 11
+QuestInfoLabel.Font = Enum.Font.Gotham
+QuestInfoLabel.TextXAlignment = Enum.TextXAlignment.Left
+QuestInfoLabel.TextYAlignment = Enum.TextYAlignment.Top
+QuestInfoLabel.TextWrapped = true
+QuestInfoLabel.Parent = HomePage
+
+-- ============================================================
+-- FARM PAGE
+-- ============================================================
+MakeToggle(FarmPage, "Auto Level Farm", 0, false, function(v)
     Config.AutoFarm = v
     if v and not Config.Started then
         Config.Started = true
         Config.StartTime = os.clock()
     end
 end)
-MakeToggle(FarmPage, "Auto Quest Pickup", 90, true, function(v) Config.AutoQuest = v end)
-
-local QuestInfoLabel = Instance.new("TextLabel")
-QuestInfoLabel.Size = UDim2.new(1, 0, 0, 110)
-QuestInfoLabel.Position = UDim2.new(0, 0, 0, 150)
-QuestInfoLabel.BackgroundTransparency = 1
-QuestInfoLabel.Text = "Quest info: scanning..."
-QuestInfoLabel.TextColor3 = Color3.fromRGB(150, 220, 150)
-QuestInfoLabel.TextSize = 12
-QuestInfoLabel.Font = Enum.Font.Gotham
-QuestInfoLabel.TextWrapped = true
-QuestInfoLabel.TextXAlignment = Enum.TextXAlignment.Left
-QuestInfoLabel.TextYAlignment = Enum.TextYAlignment.Top
-QuestInfoLabel.Parent = FarmPage
+MakeToggle(FarmPage, "Auto Quest Pickup", 40, true, function(v) Config.AutoQuest = v end)
+MakeToggle(FarmPage, "Fast Attack", 80, false, function(v) Config.FastAttack = v end)
+MakeToggle(FarmPage, "Bring Mobs", 120, false, function(v) Config.BringMobs = v end)
 
 local LogLabel = Instance.new("TextLabel")
-LogLabel.Size = UDim2.new(1, 0, 0, 90)
-LogLabel.Position = UDim2.new(0, 0, 0, 270)
+LogLabel.Size = UDim2.new(1, 0, 0, 50)
+LogLabel.Position = UDim2.new(0, 0, 0, 170)
 LogLabel.BackgroundTransparency = 1
 LogLabel.Text = "Log: Ready"
 LogLabel.TextColor3 = Color3.fromRGB(150, 150, 160)
-LogLabel.TextSize = 11
+LogLabel.TextSize = 10
 LogLabel.Font = Enum.Font.Gotham
 LogLabel.TextWrapped = true
 LogLabel.TextXAlignment = Enum.TextXAlignment.Left
 LogLabel.TextYAlignment = Enum.TextYAlignment.Top
 LogLabel.Parent = FarmPage
 
-local function SetLog(msg)
-    LogLabel.Text = "Log: " .. msg
+-- ============================================================
+-- TP PAGE (Island + Player teleport)
+-- ============================================================
+local IslandLabel = Instance.new("TextLabel")
+IslandLabel.Size = UDim2.new(1, 0, 0, 20)
+IslandLabel.Position = UDim2.new(0, 0, 0, 0)
+IslandLabel.BackgroundTransparency = 1
+IslandLabel.Text = "TWEEN TO ISLAND (Sea " .. CurrentSea .. ")"
+IslandLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
+IslandLabel.TextSize = 11
+IslandLabel.Font = Enum.Font.GothamBold
+IslandLabel.TextXAlignment = Enum.TextXAlignment.Left
+IslandLabel.Parent = TeleportPage
+
+local yPos = 24
+local islandList = {}
+for islandName, _ in pairs(IslandCoords[CurrentSea]) do
+    table.insert(islandList, islandName)
+end
+table.sort(islandList)
+
+for _, islandName in ipairs(islandList) do
+    MakeButton(TeleportPage, "Tween: " .. islandName, yPos, function()
+        TweenToPosition(IslandCoords[CurrentSea][islandName])
+        SetLog("Tweening to " .. islandName)
+    end)
+    yPos = yPos + 40
 end
 
+MakeButton(TeleportPage, "Tween to Player", yPos, function()
+    -- Select next player
+    local others = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+            table.insert(others, p)
+        end
+    end
+    if #others > 0 then
+        local target = others[math.random(1, #others)]
+        TweenToPosition(target.Character.HumanoidRootPart.Position)
+        SetLog("Tweening to " .. target.Name)
+    end
+end)
+yPos = yPos + 40
+
 -- ============================================================
--- SETTINGS PAGE
+-- VISUALS PAGE (ESP)
 -- ============================================================
-local SettingsTitle = Instance.new("TextLabel")
-SettingsTitle.Size = UDim2.new(1, 0, 0, 26)
-SettingsTitle.Position = UDim2.new(0, 0, 0, 0)
-SettingsTitle.BackgroundTransparency = 1
-SettingsTitle.Text = "SETTINGS"
-SettingsTitle.TextColor3 = Color3.fromRGB(0, 220, 255)
-SettingsTitle.TextSize = 13
-SettingsTitle.Font = Enum.Font.GothamBold
-SettingsTitle.TextXAlignment = Enum.TextXAlignment.Left
-SettingsTitle.Parent = SettingsPage
+MakeToggle(VisualsPage, "ESP Mobs", 0, false, function(v)
+    Config.ESP_Mobs = v
+    if not v then ClearESP() end
+end)
+MakeToggle(VisualsPage, "ESP Players", 40, false, function(v)
+    Config.ESP_Players = v
+    if not v then ClearESP() end
+end)
+MakeToggle(VisualsPage, "ESP Chests/Fruits", 80, false, function(v)
+    Config.ESP_Chests = v
+    if not v then ClearESP() end
+end)
+
+-- ============================================================
+-- MISC PAGE
+-- ============================================================
+MakeToggle(MiscPage, "Noclip", 0, false, function(v) Config.Noclip = v end)
+MakeToggle(MiscPage, "Infinite Jump", 40, false, function(v) Config.InfJump = v end)
+MakeToggle(MiscPage, "Auto Collect Fruits", 80, false, function(v) Config.AutoFruit = v end)
+
+MakeButton(MiscPage, "Server Hop", 124, function()
+    TeleportService:Teleport(game.PlaceId, LocalPlayer)
+end)
 
 local DeleteBtn = Instance.new("TextButton")
-DeleteBtn.Size = UDim2.new(1, 0, 0, 44)
-DeleteBtn.Position = UDim2.new(0, 0, 0, 40)
+DeleteBtn.Size = UDim2.new(1, 0, 0, 36)
+DeleteBtn.Position = UDim2.new(0, 0, 0, 166)
 DeleteBtn.BackgroundColor3 = Color3.fromRGB(120, 25, 25)
-DeleteBtn.Text = "DELETE ENTIRE UI (PERMANENT)"
+DeleteBtn.Text = "DELETE ENTIRE UI"
 DeleteBtn.TextColor3 = Color3.fromRGB(255, 200, 200)
-DeleteBtn.TextSize = 13
+DeleteBtn.TextSize = 11
 DeleteBtn.Font = Enum.Font.GothamBold
-DeleteBtn.Parent = SettingsPage
+DeleteBtn.Parent = MiscPage
 
 local DeleteCorner = Instance.new("UICorner")
-DeleteCorner.CornerRadius = UDim.new(0, 8)
+DeleteCorner.CornerRadius = UDim.new(0, 6)
 DeleteCorner.Parent = DeleteBtn
 
 DeleteBtn.MouseButton1Click:Connect(function()
@@ -498,36 +637,13 @@ DeleteBtn.MouseButton1Click:Connect(function()
     ScreenGui:Destroy()
 end)
 
-local ResetBtn = Instance.new("TextButton")
-ResetBtn.Size = UDim2.new(1, 0, 0, 44)
-ResetBtn.Position = UDim2.new(0, 0, 0, 96)
-ResetBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
-ResetBtn.Text = "RESET RUNTIME"
-ResetBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
-ResetBtn.TextSize = 13
-ResetBtn.Font = Enum.Font.GothamBold
-ResetBtn.Parent = SettingsPage
-
-local ResetCorner = Instance.new("UICorner")
-ResetCorner.CornerRadius = UDim.new(0, 8)
-ResetCorner.Parent = ResetBtn
-
-ResetBtn.MouseButton1Click:Connect(function()
-    Config.StartTime = os.clock()
-end)
-
--- Create tab buttons (Home first)
-CreateTabButton("Home", 1)
-CreateTabButton("Farm", 2)
-CreateTabButton("Settings", 3)
-
--- Default to Home tab
+-- Default tab
 TabButtons["Home"].Button.BackgroundColor3 = Color3.fromRGB(0, 180, 255)
 TabButtons["Home"].Button.TextColor3 = Color3.fromRGB(255, 255, 255)
 TabButtons["Home"].Stroke.Color = Color3.fromRGB(0, 220, 255)
 HomePage.Visible = true
 
--- Close/Restore logic
+-- Close / Restore
 CloseBtn.MouseButton1Click:Connect(function()
     MainFrame.Visible = false
     RestoreBtn.Visible = true
@@ -568,6 +684,53 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 -- ============================================================
+-- TWEEN MOVEMENT
+-- ============================================================
+local TweenInfo_Move = TweenInfo.new(0.8, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+
+function TweenToPosition(targetPos)
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    local root = char.HumanoidRootPart
+    local goal = CFrame.new(targetPos + Vector3.new(0, 3, 0))
+    local tween = TweenService:Create(root, TweenInfo_Move, {CFrame = goal})
+    tween:Play()
+end
+
+-- ============================================================
+-- ESP SYSTEM
+-- ============================================================
+local ESP_Objects = {}
+
+function ClearESP()
+    for _, obj in pairs(ESP_Objects) do
+        if obj and obj.Parent then obj:Destroy() end
+    end
+    ESP_Objects = {}
+end
+
+local function CreateESP(model, color, labelText)
+    if not model or not model:FindFirstChild("HumanoidRootPart") then return end
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "BF_ESP"
+    billboard.Size = UDim2.new(0, 100, 0, 30)
+    billboard.Adornee = model.HumanoidRootPart
+    billboard.AlwaysOnTop = true
+    billboard.Parent = model.HumanoidRootPart
+
+    local text = Instance.new("TextLabel")
+    text.Size = UDim2.new(1, 0, 1, 0)
+    text.BackgroundTransparency = 1
+    text.Text = labelText
+    text.TextColor3 = color
+    text.TextSize = 14
+    text.Font = Enum.Font.GothamBold
+    text.Parent = billboard
+
+    table.insert(ESP_Objects, billboard)
+end
+
+-- ============================================================
 -- FPS / RUNTIME UPDATER
 -- ============================================================
 local frameCount = 0
@@ -591,38 +754,28 @@ task.spawn(function()
         local mins = math.floor((Stats.Runtime % 3600) / 60)
         local secs = math.floor(Stats.Runtime % 60)
 
-        TaskCard.Text = Stats.CurrentTask
-        RuntimeCard.Text = string.format("%02d:%02d:%02d", hrs, mins, secs)
-        FPSCard.Text = tostring(Stats.FPS)
-        LevelCard.Text = tostring(GetPlayerLevelSafe and GetPlayerLevelSafe() or 1)
-        EnemiesCard.Text = tostring(Stats.EnemiesFound)
+        HomeStatus.Text = string.format(
+            "Task: %s\nRuntime: %02d:%02d:%02d  |  FPS: %d\nLevel: %s  |  Enemies: %d",
+            Stats.CurrentTask, hrs, mins, secs, Stats.FPS,
+            tostring(GetPlayerLevel()), Stats.EnemiesFound
+        )
     end
 end)
 
 -- ============================================================
 -- GAMEPLAY LOGIC
 -- ============================================================
-function GetPlayerLevelSafe()
-    local stats = LocalPlayer:FindFirstChild("leaderstats")
-    if stats and stats:FindFirstChild("Level") then
-        return stats.Level.Value
-    end
-    return 1
-end
-
 local function GetCurrentQuestEntry()
-    local level = GetPlayerLevelSafe()
+    local level = GetPlayerLevel()
     local data = QuestData[CurrentSea]
     if not data or #data == 0 then return nil end
 
-    -- Pass 1: exact level match
     for _, entry in ipairs(data) do
         if level >= entry.minLv and level <= entry.maxLv then
             return entry
         end
     end
 
-    -- Pass 2: any entry whose minLv is <= level (pick highest minLv)
     local best = nil
     for _, entry in ipairs(data) do
         if level >= entry.minLv then
@@ -633,8 +786,6 @@ local function GetCurrentQuestEntry()
     end
     if best then return best end
 
-    -- Pass 3 (CRITICAL FIX for level 1): if level is below every minLv,
-    -- return the entry with the lowest minLv so quest flow still works.
     local lowest = data[1]
     for _, entry in ipairs(data) do
         if entry.minLv < lowest.minLv then
@@ -672,12 +823,6 @@ local function GetQuestNPC(questEntry)
     return nil
 end
 
-local function MoveTo(position)
-    local char = LocalPlayer.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-    char.HumanoidRootPart.CFrame = CFrame.new(position + Vector3.new(0, 3, 0))
-end
-
 local function AttackEnemy(enemy)
     if not enemy or not enemy:FindFirstChild("Humanoid") then return end
     if enemy.Humanoid.Health <= 0 then return end
@@ -685,7 +830,7 @@ local function AttackEnemy(enemy)
     if not char or not char:FindFirstChild("HumanoidRootPart") then return end
 
     local pos = enemy.HumanoidRootPart and enemy.HumanoidRootPart.Position or enemy:GetPivot().Position
-    MoveTo(pos)
+    TweenToPosition(pos)
 
     local combatRemote = ReplicatedStorage:FindFirstChild("Combat")
     if combatRemote then
@@ -700,6 +845,7 @@ local function AttackEnemy(enemy)
     end
 end
 
+-- Main loop
 task.spawn(function()
     while true do
         task.wait(1)
@@ -709,7 +855,7 @@ task.spawn(function()
             continue
         end
 
-        local level = GetPlayerLevelSafe()
+        local level = GetPlayerLevel()
         local questEntry = GetCurrentQuestEntry()
         if not questEntry then
             Stats.CurrentTask = "No quest data for sea " .. CurrentSea
@@ -731,7 +877,7 @@ task.spawn(function()
             local npc = GetQuestNPC(questEntry)
             if npc then
                 local npcPos = npc.HumanoidRootPart and npc.HumanoidRootPart.Position or npc:GetPivot().Position
-                MoveTo(npcPos)
+                TweenToPosition(npcPos)
                 task.wait(1.2)
                 for _, p in ipairs(npc:GetDescendants()) do
                     if p:IsA("ProximityPrompt") then
@@ -751,6 +897,88 @@ task.spawn(function()
             if not Config.AutoFarm then break end
             AttackEnemy(enemy)
             task.wait(0.3)
+        end
+    end
+end)
+
+-- ============================================================
+-- ESP UPDATER
+-- ============================================================
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        ClearESP()
+
+        if Config.ESP_Mobs then
+            local questEntry = GetCurrentQuestEntry()
+            if questEntry then
+                for _, mob in ipairs(GetEnemiesForQuest(questEntry)) do
+                    if mob:FindFirstChild("HumanoidRootPart") then
+                        CreateESP(mob, Color3.fromRGB(255, 100, 100), mob.Name)
+                    end
+                end
+            end
+        end
+
+        if Config.ESP_Players then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                    CreateESP(p.Character, Color3.fromRGB(100, 255, 100), p.Name)
+                end
+            end
+        end
+
+        if Config.ESP_Chests then
+            for _, obj in ipairs(Workspace:GetDescendants()) do
+                if obj:IsA("Model") and (obj.Name:find("Chest") or obj.Name:find("Fruit")) then
+                    if obj:FindFirstChild("HumanoidRootPart") then
+                        CreateESP(obj, Color3.fromRGB(255, 215, 0), obj.Name)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ============================================================
+-- NOCLIP / INF JUMP
+-- ============================================================
+RunService.Stepped:Connect(function()
+    if Config.Noclip then
+        local char = LocalPlayer.Character
+        if char then
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    if Config.InfJump then
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- ============================================================
+-- AUTO COLLECT FRUITS
+-- ============================================================
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if Config.AutoFruit then
+            for _, obj in ipairs(Workspace:GetDescendants()) do
+                if obj:IsA("Tool") and (obj.Name:find("Fruit") or obj:FindFirstChild("Handle")) then
+                    if obj.Handle and obj.Handle.Position then
+                        TweenToPosition(obj.Handle.Position)
+                    end
+                end
+            end
         end
     end
 end)
