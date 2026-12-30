@@ -1,11 +1,13 @@
--- Blox Fruits Auto Level Farm Script (Sea 1, Sea 2, Sea 3)
+-- Blox Fruits Auto Level Farm Script v2 (Sea 1, Sea 2, Sea 3)
+-- Fix: no-quest-for-level-1 bug, tabbed UI, home tab with task/runtime/FPS
 -- Complete enemy and quest data for all three seas
--- Draggable, closable UI with restore button and full deletion option
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -14,88 +16,61 @@ local LocalPlayer = Players.LocalPlayer
 -- ============================================================
 local QuestData = {
     [1] = {
-        -- Starter Island
         {minLv=1, maxLv=14, island="Starter Island", questName="BanditQuest1", mobs={"Bandit"}, npcName="Adventurer"},
         {minLv=1, maxLv=14, island="Marine Starter Island", questName="MarineQuest", mobs={"Trainee"}, npcName="Marine Recruiter"},
-        -- Jungle
         {minLv=15, maxLv=29, island="Jungle", questName="JungleQuest", mobs={"Monkey"}, npcName="Adventurer"},
         {minLv=30, maxLv=44, island="Jungle", questName="JungleQuest", mobs={"Gorilla"}, npcName="Adventurer"},
-        -- Pirate Village
         {minLv=45, maxLv=59, island="Pirate Village", questName="BuggyQuest", mobs={"Pirate"}, npcName="Adventurer"},
         {minLv=60, maxLv=74, island="Pirate Village", questName="BuggyQuest", mobs={"Brute"}, npcName="Adventurer"},
-        -- Desert
         {minLv=75, maxLv=89, island="Desert", questName="DesertQuest", mobs={"Desert Bandit"}, npcName="Adventurer"},
         {minLv=90, maxLv=104, island="Desert", questName="DesertQuest", mobs={"Desert Officer"}, npcName="Adventurer"},
-        -- Frozen Village
         {minLv=105, maxLv=119, island="Frozen Village", questName="SnowQuest", mobs={"Snow Bandit"}, npcName="Adventurer"},
         {minLv=120, maxLv=134, island="Frozen Village", questName="SnowQuest", mobs={"Snowman"}, npcName="Adventurer"},
-        -- Marine Fortress
         {minLv=135, maxLv=149, island="Marine Fortress", questName="MarineQuest2", mobs={"Chief Petty Officer"}, npcName="Acolyte"},
-        -- Skylands
         {minLv=150, maxLv=174, island="Skylands", questName="SkyQuest", mobs={"Sky Bandit"}, npcName="Adventurer"},
         {minLv=175, maxLv=189, island="Skylands", questName="SkyQuest", mobs={"Dark Master"}, npcName="Adventurer"},
-        -- Prison
         {minLv=190, maxLv=209, island="Prison", questName="PrisonerQuest", mobs={"Prisoner"}, npcName="Military Detective"},
         {minLv=210, maxLv=249, island="Prison", questName="PrisonerQuest", mobs={"Dangerous Prisoner"}, npcName="Military Detective"},
-        -- Colosseum
         {minLv=250, maxLv=299, island="Colosseum", questName="ColosseumQuest", mobs={"Toga Warrior", "Gladiator"}, npcName="Colosseum Quest Giver"},
-        -- Magma Village
         {minLv=300, maxLv=324, island="Magma Village", questName="MagmaQuest", mobs={"Military Soldier"}, npcName="Military Spy"},
         {minLv=325, maxLv=374, island="Magma Village", questName="MagmaQuest", mobs={"Military Spy"}, npcName="Military Spy"},
-        -- Underwater City
         {minLv=375, maxLv=449, island="Underwater City", questName="FishmanQuest", mobs={"Fishman Warrior", "Fishman Commando"}, npcName="King Neptune"},
-        -- Upper Skylands
         {minLv=450, maxLv=524, island="Upper Skylands", questName="SkyQuest2", mobs={"God's Guard", "Shanda"}, npcName="Mole"},
         {minLv=525, maxLv=624, island="Upper Skylands", questName="SkyQuest2", mobs={"Royal Squad", "Royal Soldier"}, npcName="Mole"},
-        -- Fountain City
         {minLv=625, maxLv=699, island="Fountain City", questName="FountainQuest", mobs={"Galley Pirate", "Galley Captain"}, npcName="Freezeburg Quest Giver"},
     },
     [2] = {
-        -- Kingdom of Rose
         {minLv=700, maxLv=749, island="Kingdom of Rose", questName="RaiderQuest", mobs={"Raider"}, npcName="Area Quest Giver"},
         {minLv=750, maxLv=774, island="Kingdom of Rose", questName="DiamondQuest", mobs={"Diamond"}, npcName="Area Quest Giver"},
         {minLv=775, maxLv=849, island="Kingdom of Rose", questName="SwanPirateQuest", mobs={"Swan Pirate"}, npcName="Area Quest Giver"},
         {minLv=850, maxLv=874, island="Kingdom of Rose", questName="JeremyQuest", mobs={"Jeremy"}, npcName="Area Quest Giver"},
-        -- Green Zone
         {minLv=875, maxLv=924, island="Green Zone", questName="FajitaQuest", mobs={"Fajita", "Orbitus"}, npcName="Marine Quest Giver"},
-        -- Graveyard
         {minLv=950, maxLv=1024, island="Graveyard", questName="ZombieQuest", mobs={"Zombie", "Vampire"}, npcName="Graveyard Quest Giver"},
-        -- Snow Mountain
         {minLv=1025, maxLv=1099, island="Snow Mountain", questName="SnowTroopQuest", mobs={"Snow Troop", "Winter Warrior"}, npcName="Snow Quest Giver"},
-        -- Hot and Cold
         {minLv=1100, maxLv=1174, island="Hot and Cold", questName="HotColdQuest", mobs={"Smoke Admiral", "Awakened Ice Admiral"}, npcName="Ice Quest Giver"},
-        -- Cursed Ship
         {minLv=1175, maxLv=1249, island="Cursed Ship", questName="CursedShipQuest", mobs={"Ship Crew"}, npcName="Crew Quest Giver"},
-        -- Ice Castle
         {minLv=1250, maxLv=1349, island="Ice Castle", questName="IceCastleQuest", mobs={"Arctic Warrior", "Awakened Ice Admiral"}, npcName="Frost Quest Giver"},
-        -- Forgotten Island
         {minLv=1350, maxLv=1424, island="Forgotten Island", questName="ForgottenQuest", mobs={"Sea Soldier"}, npcName="Forgotten Quest Giver"},
         {minLv=1425, maxLv=1474, island="Forgotten Island", questName="ForgottenQuest", mobs={"Tide Keeper"}, npcName="Forgotten Quest Giver"},
     },
     [3] = {
-        -- Port Town
         {minLv=1500, maxLv=1524, island="Port Town", questName="PirateMillionaireQuest", mobs={"Pirate Millionaire"}, npcName="Pirate Port Quest Giver"},
         {minLv=1525, maxLv=1574, island="Port Town", questName="PistolBillionaireQuest", mobs={"Pistol Billionaire"}, npcName="Pirate Port Quest Giver"},
-        -- Hydra Island
         {minLv=1575, maxLv=1599, island="Hydra Island", questName="DragonCrewWarriorQuest", mobs={"Dragon Crew Warrior"}, npcName="Dragon Crew Quest Giver"},
         {minLv=1600, maxLv=1624, island="Hydra Island", questName="DragonCrewArcherQuest", mobs={"Dragon Crew Archer"}, npcName="Dragon Crew Quest Giver"},
         {minLv=1625, maxLv=1649, island="Hydra Island", questName="HydraEnforcerQuest", mobs={"Hydra Enforcer"}, npcName="Hydra Town Quest Giver"},
         {minLv=1650, maxLv=1674, island="Hydra Island", questName="VenomousAssailantQuest", mobs={"Venomous Assailant"}, npcName="Hydra Town Quest Giver"},
         {minLv=1675, maxLv=1699, island="Hydra Island", questName="HydraLeaderQuest", mobs={"Hydra Leader"}, npcName="Hydra Town Quest Giver"},
-        -- Great Tree
         {minLv=1700, maxLv=1774, island="Great Tree", questName="MarineCommodoreQuest", mobs={"Marine Commodore", "Marine Rear Admiral"}, npcName="Marine Tree Quest Giver"},
-        -- Floating Turtle
         {minLv=1775, maxLv=1824, island="Floating Turtle", questName="FishmanRaiderQuest", mobs={"Fishman Raider"}, npcName="Turtle Adventure Quest Giver"},
         {minLv=1825, maxLv=1849, island="Floating Turtle", questName="ForestPirateQuest", mobs={"Forest Pirate"}, npcName="Deep Forest Quest Giver"},
         {minLv=1850, maxLv=1899, island="Floating Turtle", questName="MythologicalPirateQuest", mobs={"Mythological Pirate"}, npcName="Deep Forest Quest Giver"},
         {minLv=1900, maxLv=1924, island="Floating Turtle", questName="JunglePirateQuest", mobs={"Jungle Pirate"}, npcName="Deep Forest Area 2 Quest Giver"},
         {minLv=1925, maxLv=1974, island="Floating Turtle", questName="MusketeerPirateQuest", mobs={"Musketeer Pirate"}, npcName="Deep Forest Area 2 Quest Giver"},
-        -- Haunted Castle
         {minLv=1975, maxLv=1999, island="Haunted Castle", questName="RebornSkeletonQuest", mobs={"Reborn Skeleton"}, npcName="Haunted Castle Quest Giver 1"},
         {minLv=2000, maxLv=2024, island="Haunted Castle", questName="LivingZombieQuest", mobs={"Living Zombie"}, npcName="Haunted Castle Quest Giver 1"},
         {minLv=2025, maxLv=2049, island="Haunted Castle", questName="DemonicSoulQuest", mobs={"Demonic Soul"}, npcName="Haunted Castle Quest Giver 2"},
         {minLv=2050, maxLv=2074, island="Haunted Castle", questName="PossessedMummyQuest", mobs={"Possessed Mummy"}, npcName="Haunted Castle Quest Giver 2"},
-        -- Sea of Treats
         {minLv=2075, maxLv=2099, island="Sea of Treats", questName="PeanutScoutQuest", mobs={"Peanut Scout"}, npcName="Peanut Quest Giver"},
         {minLv=2100, maxLv=2124, island="Sea of Treats", questName="PeanutPresidentQuest", mobs={"Peanut President"}, npcName="Peanut Quest Giver"},
         {minLv=2125, maxLv=2174, island="Sea of Treats", questName="IceCreamCommanderQuest", mobs={"Ice Cream Commander"}, npcName="Cake Quest Giver 1"},
@@ -109,12 +84,10 @@ local QuestData = {
         {minLv=2350, maxLv=2374, island="Sea of Treats", questName="SweetThiefQuest", mobs={"Sweet Thief"}, npcName="Chocolate Quest Giver 2"},
         {minLv=2375, maxLv=2399, island="Sea of Treats", questName="CandyRebelQuest", mobs={"Candy Rebel"}, npcName="Candy Cane Quest Giver"},
         {minLv=2400, maxLv=2449, island="Sea of Treats", questName="CandyPirateQuest", mobs={"Candy Pirate"}, npcName="Candy Cane Quest Giver"},
-        -- Tiki Outpost
         {minLv=2450, maxLv=2474, island="Tiki Outpost", questName="IsleOutlawQuest", mobs={"Isle Outlaw"}, npcName="Tiki Quest Giver 1"},
         {minLv=2475, maxLv=2499, island="Tiki Outpost", questName="IslandBoyQuest", mobs={"Island Boy"}, npcName="Tiki Quest Giver 1"},
         {minLv=2500, maxLv=2549, island="Tiki Outpost", questName="SunkissedWarriorQuest", mobs={"Sun-kissed Warrior"}, npcName="Tiki Quest Giver 2"},
         {minLv=2550, maxLv=2599, island="Tiki Outpost", questName="IsleChampionQuest", mobs={"Isle Champion"}, npcName="Tiki Quest Giver 2"},
-        -- Submerged Island
         {minLv=2600, maxLv=2649, island="Submerged Island", questName="ReefBanditQuest", mobs={"Reef Bandit"}, npcName="Submerged Quest Giver 1"},
         {minLv=2650, maxLv=2674, island="Submerged Island", questName="SeaChanterQuest", mobs={"Sea Chanter"}, npcName="Submerged Quest Giver 2"},
         {minLv=2675, maxLv=2699, island="Submerged Island", questName="OceanProphetQuest", mobs={"Ocean Prophet"}, npcName="Submerged Quest Giver 2"},
@@ -123,14 +96,6 @@ local QuestData = {
     }
 }
 
--- Boss data per sea (for optional boss farming)
-local BossData = {
-    [1] = {"Gorilla King", "Bobby the Clown", "Yeti", "Vice Admiral", "Greybeard", "Warden", "Chief Warden", "Swan", "Magma Admiral", "Fishman Lord", "Cyborg", "Thunder God", "Wysper"},
-    [2] = {"Diamond", "Jeremy", "Fajita", "Orbitus", "Smoke Admiral", "Awakened Ice Admiral", "Tide Keeper", "Don Swan", "Darkbeard"},
-    [3] = {"Stone", "Hydra Leader", "Kilo Admiral", "Captain Elephant", "Beautiful Pirate", "Longma", "Cursed Skeleton Boss", "Soul Reaper", "Cake Queen", "Cake Prince", "Dough King", "Tyrant of the Skies"}
-}
-
--- Detect current sea
 local function GetCurrentSea()
     local placeId = game.PlaceId
     if placeId == 4442272183 then return 2
@@ -139,6 +104,24 @@ local function GetCurrentSea()
 end
 
 local CurrentSea = GetCurrentSea()
+
+-- ============================================================
+-- STATE
+-- ============================================================
+local Config = {
+    AutoFarm = false,
+    AutoQuest = true,
+    Started = false,
+    StartTime = os.clock()
+}
+
+local Stats = {
+    FPS = 0,
+    Runtime = 0,
+    CurrentTask = "Idle",
+    EnemiesFound = 0,
+    Kills = 0
+}
 
 -- ============================================================
 -- UI CREATION
@@ -151,16 +134,16 @@ ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 460, 0, 580)
-MainFrame.Position = UDim2.new(0.5, -230, 0.5, -290)
-MainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+MainFrame.Size = UDim2.new(0, 480, 0, 600)
+MainFrame.Position = UDim2.new(0.5, -240, 0.5, -300)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 12)
+MainCorner.CornerRadius = UDim.new(0, 14)
 MainCorner.Parent = MainFrame
 
 local MainStroke = Instance.new("UIStroke")
@@ -171,22 +154,22 @@ MainStroke.Parent = MainFrame
 -- Title Bar
 local TitleBar = Instance.new("Frame")
 TitleBar.Name = "TitleBar"
-TitleBar.Size = UDim2.new(1, 0, 0, 42)
-TitleBar.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+TitleBar.Size = UDim2.new(1, 0, 0, 46)
+TitleBar.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
 TitleBar.BorderSizePixel = 0
 TitleBar.Parent = MainFrame
 
 local TitleCorner = Instance.new("UICorner")
-TitleCorner.CornerRadius = UDim.new(0, 12)
+TitleCorner.CornerRadius = UDim.new(0, 14)
 TitleCorner.Parent = TitleBar
 
 local TitleLabel = Instance.new("TextLabel")
-TitleLabel.Size = UDim2.new(1, -90, 1, 0)
-TitleLabel.Position = UDim2.new(0, 14, 0, 0)
+TitleLabel.Size = UDim2.new(1, -100, 1, 0)
+TitleLabel.Position = UDim2.new(0, 16, 0, 0)
 TitleLabel.BackgroundTransparency = 1
 TitleLabel.Text = "BLOX FRUITS AUTO FARM  |  SEA " .. CurrentSea
 TitleLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
-TitleLabel.TextSize = 16
+TitleLabel.TextSize = 17
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 TitleLabel.Parent = TitleBar
@@ -194,7 +177,7 @@ TitleLabel.Parent = TitleBar
 -- Close Button
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 34, 0, 34)
-CloseBtn.Position = UDim2.new(1, -40, 0, 4)
+CloseBtn.Position = UDim2.new(1, -40, 0, 6)
 CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
 CloseBtn.Text = "X"
 CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
@@ -206,12 +189,12 @@ local CloseCorner = Instance.new("UICorner")
 CloseCorner.CornerRadius = UDim.new(0, 8)
 CloseCorner.Parent = CloseBtn
 
--- Restore Button (hidden initially)
+-- Restore Button
 local RestoreBtn = Instance.new("TextButton")
 RestoreBtn.Name = "RestoreBtn"
 RestoreBtn.Size = UDim2.new(0, 52, 0, 52)
 RestoreBtn.Position = UDim2.new(0, 10, 0.5, -26)
-RestoreBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+RestoreBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
 RestoreBtn.Text = "BF"
 RestoreBtn.TextColor3 = Color3.fromRGB(0, 220, 255)
 RestoreBtn.TextSize = 20
@@ -228,29 +211,179 @@ RestoreStroke.Color = Color3.fromRGB(0, 200, 255)
 RestoreStroke.Thickness = 2
 RestoreStroke.Parent = RestoreBtn
 
--- Content Area
-local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -24, 1, -60)
-Content.Position = UDim2.new(0, 12, 0, 50)
-Content.BackgroundTransparency = 1
-Content.Parent = MainFrame
+-- ============================================================
+-- TAB BAR
+-- ============================================================
+local TabBar = Instance.new("Frame")
+TabBar.Name = "TabBar"
+TabBar.Size = UDim2.new(1, -24, 0, 40)
+TabBar.Position = UDim2.new(0, 12, 0, 52)
+TabBar.BackgroundTransparency = 1
+TabBar.Parent = MainFrame
 
--- Scroll Frame for content
-local ScrollFrame = Instance.new("ScrollingFrame")
-ScrollFrame.Size = UDim2.new(1, 0, 1, -60)
-ScrollFrame.Position = UDim2.new(0, 0, 0, 60)
-ScrollFrame.BackgroundTransparency = 1
-ScrollFrame.BorderSizePixel = 0
-ScrollFrame.ScrollBarThickness = 4
-ScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(0, 200, 255)
-ScrollFrame.CanvasSize = UDim2.new(0, 0, 0, 420)
-ScrollFrame.Parent = MainFrame
+local TabLayout = Instance.new("UIListLayout")
+TabLayout.FillDirection = Enum.FillDirection.Horizontal
+TabLayout.Padding = UDim.new(0, 6)
+TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+TabLayout.Parent = TabBar
+
+-- Page container
+local PageContainer = Instance.new("Frame")
+PageContainer.Size = UDim2.new(1, -24, 1, -110)
+PageContainer.Position = UDim2.new(0, 12, 0, 96)
+PageContainer.BackgroundTransparency = 1
+PageContainer.Parent = MainFrame
+
+-- Pages
+local Pages = {}
+local TabButtons = {}
+
+local function CreatePage(name)
+    local page = Instance.new("ScrollingFrame")
+    page.Name = name
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 4
+    page.ScrollBarImageColor3 = Color3.fromRGB(0, 200, 255)
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.Visible = false
+    page.Parent = PageContainer
+    Pages[name] = page
+    return page
+end
+
+local function CreateTabButton(name, layoutOrder)
+    local btn = Instance.new("TextButton")
+    btn.Name = name .. "Tab"
+    btn.Size = UDim2.new(0, 100, 1, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(180, 180, 195)
+    btn.TextSize = 13
+    btn.Font = Enum.Font.GothamBold
+    btn.LayoutOrder = layoutOrder
+    btn.Parent = TabBar
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = btn
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(60, 60, 80)
+    stroke.Thickness = 1
+    stroke.Parent = btn
+
+    TabButtons[name] = {Button = btn, Stroke = stroke}
+
+    btn.MouseButton1Click:Connect(function()
+        for pageName, page in pairs(Pages) do
+            page.Visible = (pageName == name)
+        end
+        for btnName, data in pairs(TabButtons) do
+            if btnName == name then
+                data.Button.BackgroundColor3 = Color3.fromRGB(0, 180, 255)
+                data.Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+                data.Stroke.Color = Color3.fromRGB(0, 220, 255)
+            else
+                data.Button.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
+                data.Button.TextColor3 = Color3.fromRGB(180, 180, 195)
+                data.Stroke.Color = Color3.fromRGB(60, 60, 80)
+            end
+        end
+    end)
+
+    return btn
+end
+
+-- Create all pages
+local HomePage = CreatePage("Home")
+local FarmPage = CreatePage("Farm")
+local SettingsPage = CreatePage("Settings")
+
+-- ============================================================
+-- HOME PAGE
+-- ============================================================
+local function MakeInfoCard(parent, title, yPos, value)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, 0, 0, 74)
+    card.Position = UDim2.new(0, 0, 0, yPos)
+    card.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
+    card.BorderSizePixel = 0
+    card.Parent = parent
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 10)
+    c.Parent = card
+
+    local s = Instance.new("UIStroke")
+    s.Color = Color3.fromRGB(50, 50, 70)
+    s.Thickness = 1
+    s.Parent = card
+
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, -24, 0, 22)
+    t.Position = UDim2.new(0, 12, 0, 8)
+    t.BackgroundTransparency = 1
+    t.Text = title
+    t.TextColor3 = Color3.fromRGB(0, 200, 255)
+    t.TextSize = 12
+    t.Font = Enum.Font.GothamBold
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.Parent = card
+
+    local v = Instance.new("TextLabel")
+    v.Size = UDim2.new(1, -24, 0, 34)
+    v.Position = UDim2.new(0, 12, 0, 32)
+    v.BackgroundTransparency = 1
+    v.Text = value or "—"
+    v.TextColor3 = Color3.fromRGB(235, 235, 245)
+    v.TextSize = 16
+    v.Font = Enum.Font.Gotham
+    v.TextXAlignment = Enum.TextXAlignment.Left
+    v.TextWrapped = true
+    v.Parent = card
+
+    return v
+end
+
+local HomeTitle = Instance.new("TextLabel")
+HomeTitle.Size = UDim2.new(1, 0, 0, 26)
+HomeTitle.Position = UDim2.new(0, 0, 0, 0)
+HomeTitle.BackgroundTransparency = 1
+HomeTitle.Text = "DASHBOARD"
+HomeTitle.TextColor3 = Color3.fromRGB(0, 220, 255)
+HomeTitle.TextSize = 13
+HomeTitle.Font = Enum.Font.GothamBold
+HomeTitle.TextXAlignment = Enum.TextXAlignment.Left
+HomeTitle.Parent = HomePage
+
+local TaskCard = MakeInfoCard(HomePage, "CURRENT TASK", 34, "Idle")
+local RuntimeCard = MakeInfoCard(HomePage, "RUNTIME", 114, "00:00:00")
+local FPSCard = MakeInfoCard(HomePage, "FPS", 194, "0")
+local LevelCard = MakeInfoCard(HomePage, "PLAYER LEVEL", 274, "1")
+local EnemiesCard = MakeInfoCard(HomePage, "ENEMIES IN RANGE", 354, "0")
+
+-- ============================================================
+-- FARM PAGE
+-- ============================================================
+local FarmTitle = Instance.new("TextLabel")
+FarmTitle.Size = UDim2.new(1, 0, 0, 26)
+FarmTitle.Position = UDim2.new(0, 0, 0, 0)
+FarmTitle.BackgroundTransparency = 1
+FarmTitle.Text = "FARM CONTROLS"
+FarmTitle.TextColor3 = Color3.fromRGB(0, 220, 255)
+FarmTitle.TextSize = 13
+FarmTitle.Font = Enum.Font.GothamBold
+FarmTitle.TextXAlignment = Enum.TextXAlignment.Left
+FarmTitle.Parent = FarmPage
 
 local function MakeToggle(parent, name, yPos, default, callback)
     local Row = Instance.new("Frame")
-    Row.Size = UDim2.new(1, 0, 0, 44)
+    Row.Size = UDim2.new(1, 0, 0, 48)
     Row.Position = UDim2.new(0, 0, 0, yPos)
-    Row.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    Row.BackgroundColor3 = Color3.fromRGB(24, 24, 34)
     Row.BorderSizePixel = 0
     Row.Parent = parent
 
@@ -259,20 +392,20 @@ local function MakeToggle(parent, name, yPos, default, callback)
     RowCorner.Parent = Row
 
     local Label = Instance.new("TextLabel")
-    Label.Size = UDim2.new(1, -70, 1, 0)
-    Label.Position = UDim2.new(0, 12, 0, 0)
+    Label.Size = UDim2.new(1, -80, 1, 0)
+    Label.Position = UDim2.new(0, 14, 0, 0)
     Label.BackgroundTransparency = 1
     Label.Text = name
-    Label.TextColor3 = Color3.fromRGB(220, 220, 230)
+    Label.TextColor3 = Color3.fromRGB(225, 225, 235)
     Label.TextSize = 14
     Label.Font = Enum.Font.Gotham
     Label.TextXAlignment = Enum.TextXAlignment.Left
     Label.Parent = Row
 
     local Toggle = Instance.new("TextButton")
-    Toggle.Size = UDim2.new(0, 50, 0, 26)
-    Toggle.Position = UDim2.new(1, -62, 0.5, -13)
-    Toggle.BackgroundColor3 = default and Color3.fromRGB(0, 180, 255) or Color3.fromRGB(60, 60, 75)
+    Toggle.Size = UDim2.new(0, 54, 0, 28)
+    Toggle.Position = UDim2.new(1, -68, 0.5, -14)
+    Toggle.BackgroundColor3 = default and Color3.fromRGB(0, 180, 255) or Color3.fromRGB(55, 55, 72)
     Toggle.Text = default and "ON" or "OFF"
     Toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
     Toggle.TextSize = 12
@@ -286,69 +419,75 @@ local function MakeToggle(parent, name, yPos, default, callback)
     local state = default
     Toggle.MouseButton1Click:Connect(function()
         state = not state
-        Toggle.BackgroundColor3 = state and Color3.fromRGB(0, 180, 255) or Color3.fromRGB(60, 60, 75)
+        Toggle.BackgroundColor3 = state and Color3.fromRGB(0, 180, 255) or Color3.fromRGB(55, 55, 72)
         Toggle.Text = state and "ON" or "OFF"
         if callback then callback(state) end
     end)
     return Toggle
 end
 
-local Config = {
-    AutoFarm = false,
-    AutoQuest = true,
-    CurrentQuestIndex = 1
-}
+MakeToggle(FarmPage, "Auto Level Farm", 34, false, function(v)
+    Config.AutoFarm = v
+    if v and not Config.Started then
+        Config.Started = true
+        Config.StartTime = os.clock()
+    end
+end)
+MakeToggle(FarmPage, "Auto Quest Pickup", 90, true, function(v) Config.AutoQuest = v end)
 
--- Toggles in ScrollFrame
-MakeToggle(ScrollFrame, "Auto Level Farm", 0, false, function(v) Config.AutoFarm = v end)
-MakeToggle(ScrollFrame, "Auto Quest Pickup", 50, true, function(v) Config.AutoQuest = v end)
+local QuestInfoLabel = Instance.new("TextLabel")
+QuestInfoLabel.Size = UDim2.new(1, 0, 0, 110)
+QuestInfoLabel.Position = UDim2.new(0, 0, 0, 150)
+QuestInfoLabel.BackgroundTransparency = 1
+QuestInfoLabel.Text = "Quest info: scanning..."
+QuestInfoLabel.TextColor3 = Color3.fromRGB(150, 220, 150)
+QuestInfoLabel.TextSize = 12
+QuestInfoLabel.Font = Enum.Font.Gotham
+QuestInfoLabel.TextWrapped = true
+QuestInfoLabel.TextXAlignment = Enum.TextXAlignment.Left
+QuestInfoLabel.TextYAlignment = Enum.TextYAlignment.Top
+QuestInfoLabel.Parent = FarmPage
 
--- Status Label
-local StatusLabel = Instance.new("TextLabel")
-StatusLabel.Size = UDim2.new(1, 0, 0, 30)
-StatusLabel.Position = UDim2.new(0, 0, 0, 110)
-StatusLabel.BackgroundTransparency = 1
-StatusLabel.Text = "Status: Idle"
-StatusLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
-StatusLabel.TextSize = 14
-StatusLabel.Font = Enum.Font.Gotham
-StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-StatusLabel.Parent = ScrollFrame
+local LogLabel = Instance.new("TextLabel")
+LogLabel.Size = UDim2.new(1, 0, 0, 90)
+LogLabel.Position = UDim2.new(0, 0, 0, 270)
+LogLabel.BackgroundTransparency = 1
+LogLabel.Text = "Log: Ready"
+LogLabel.TextColor3 = Color3.fromRGB(150, 150, 160)
+LogLabel.TextSize = 11
+LogLabel.Font = Enum.Font.Gotham
+LogLabel.TextWrapped = true
+LogLabel.TextXAlignment = Enum.TextXAlignment.Left
+LogLabel.TextYAlignment = Enum.TextYAlignment.Top
+LogLabel.Parent = FarmPage
 
--- Sea Info
-local SeaLabel = Instance.new("TextLabel")
-SeaLabel.Size = UDim2.new(1, 0, 0, 30)
-SeaLabel.Position = UDim2.new(0, 0, 0, 140)
-SeaLabel.BackgroundTransparency = 1
-SeaLabel.Text = "Detected Sea: " .. CurrentSea .. "  |  Quests Loaded: " .. #QuestData[CurrentSea]
-SeaLabel.TextColor3 = Color3.fromRGB(200, 200, 210)
-SeaLabel.TextSize = 13
-SeaLabel.Font = Enum.Font.Gotham
-SeaLabel.TextXAlignment = Enum.TextXAlignment.Left
-SeaLabel.Parent = ScrollFrame
+local function SetLog(msg)
+    LogLabel.Text = "Log: " .. msg
+end
 
--- Settings Section
-local SettingsLabel = Instance.new("TextLabel")
-SettingsLabel.Size = UDim2.new(1, 0, 0, 24)
-SettingsLabel.Position = UDim2.new(0, 0, 0, 180)
-SettingsLabel.BackgroundTransparency = 1
-SettingsLabel.Text = "SETTINGS"
-SettingsLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
-SettingsLabel.TextSize = 12
-SettingsLabel.Font = Enum.Font.GothamBold
-SettingsLabel.TextXAlignment = Enum.TextXAlignment.Left
-SettingsLabel.Parent = ScrollFrame
+-- ============================================================
+-- SETTINGS PAGE
+-- ============================================================
+local SettingsTitle = Instance.new("TextLabel")
+SettingsTitle.Size = UDim2.new(1, 0, 0, 26)
+SettingsTitle.Position = UDim2.new(0, 0, 0, 0)
+SettingsTitle.BackgroundTransparency = 1
+SettingsTitle.Text = "SETTINGS"
+SettingsTitle.TextColor3 = Color3.fromRGB(0, 220, 255)
+SettingsTitle.TextSize = 13
+SettingsTitle.Font = Enum.Font.GothamBold
+SettingsTitle.TextXAlignment = Enum.TextXAlignment.Left
+SettingsTitle.Parent = SettingsPage
 
--- Delete UI Button
 local DeleteBtn = Instance.new("TextButton")
-DeleteBtn.Size = UDim2.new(1, 0, 0, 40)
-DeleteBtn.Position = UDim2.new(0, 0, 0, 210)
+DeleteBtn.Size = UDim2.new(1, 0, 0, 44)
+DeleteBtn.Position = UDim2.new(0, 0, 0, 40)
 DeleteBtn.BackgroundColor3 = Color3.fromRGB(120, 25, 25)
 DeleteBtn.Text = "DELETE ENTIRE UI (PERMANENT)"
 DeleteBtn.TextColor3 = Color3.fromRGB(255, 200, 200)
 DeleteBtn.TextSize = 13
 DeleteBtn.Font = Enum.Font.GothamBold
-DeleteBtn.Parent = ScrollFrame
+DeleteBtn.Parent = SettingsPage
 
 local DeleteCorner = Instance.new("UICorner")
 DeleteCorner.CornerRadius = UDim.new(0, 8)
@@ -359,37 +498,34 @@ DeleteBtn.MouseButton1Click:Connect(function()
     ScreenGui:Destroy()
 end)
 
--- Quest Info Label
-local QuestInfoLabel = Instance.new("TextLabel")
-QuestInfoLabel.Size = UDim2.new(1, 0, 0, 80)
-QuestInfoLabel.Position = UDim2.new(0, 0, 0, 260)
-QuestInfoLabel.BackgroundTransparency = 1
-QuestInfoLabel.Text = "Current Quest: Scanning..."
-QuestInfoLabel.TextColor3 = Color3.fromRGB(150, 220, 150)
-QuestInfoLabel.TextSize = 12
-QuestInfoLabel.Font = Enum.Font.Gotham
-QuestInfoLabel.TextWrapped = true
-QuestInfoLabel.TextXAlignment = Enum.TextXAlignment.Left
-QuestInfoLabel.TextYAlignment = Enum.TextYAlignment.Top
-QuestInfoLabel.Parent = ScrollFrame
+local ResetBtn = Instance.new("TextButton")
+ResetBtn.Size = UDim2.new(1, 0, 0, 44)
+ResetBtn.Position = UDim2.new(0, 0, 0, 96)
+ResetBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+ResetBtn.Text = "RESET RUNTIME"
+ResetBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+ResetBtn.TextSize = 13
+ResetBtn.Font = Enum.Font.GothamBold
+ResetBtn.Parent = SettingsPage
 
--- Log Label
-local LogLabel = Instance.new("TextLabel")
-LogLabel.Size = UDim2.new(1, 0, 0, 60)
-LogLabel.Position = UDim2.new(0, 0, 0, 350)
-LogLabel.BackgroundTransparency = 1
-LogLabel.Text = "Log: Ready"
-LogLabel.TextColor3 = Color3.fromRGB(150, 150, 160)
-LogLabel.TextSize = 11
-LogLabel.Font = Enum.Font.Gotham
-LogLabel.TextWrapped = true
-LogLabel.TextXAlignment = Enum.TextXAlignment.Left
-LogLabel.TextYAlignment = Enum.TextYAlignment.Top
-LogLabel.Parent = ScrollFrame
+local ResetCorner = Instance.new("UICorner")
+ResetCorner.CornerRadius = UDim.new(0, 8)
+ResetCorner.Parent = ResetBtn
 
-local function SetLog(msg)
-    LogLabel.Text = "Log: " .. msg
-end
+ResetBtn.MouseButton1Click:Connect(function()
+    Config.StartTime = os.clock()
+end)
+
+-- Create tab buttons (Home first)
+CreateTabButton("Home", 1)
+CreateTabButton("Farm", 2)
+CreateTabButton("Settings", 3)
+
+-- Default to Home tab
+TabButtons["Home"].Button.BackgroundColor3 = Color3.fromRGB(0, 180, 255)
+TabButtons["Home"].Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+TabButtons["Home"].Stroke.Color = Color3.fromRGB(0, 220, 255)
+HomePage.Visible = true
 
 -- Close/Restore logic
 CloseBtn.MouseButton1Click:Connect(function()
@@ -402,7 +538,7 @@ RestoreBtn.MouseButton1Click:Connect(function()
     RestoreBtn.Visible = false
 end)
 
--- Dragging override
+-- Dragging
 local dragging, dragInput, dragStart, startPos
 MainFrame.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -416,13 +552,11 @@ MainFrame.InputBegan:Connect(function(input)
         end)
     end
 end)
-
 MainFrame.InputChanged:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseMovement then
         dragInput = input
     end
 end)
-
 UserInputService.InputChanged:Connect(function(input)
     if input == dragInput and dragging then
         local delta = input.Position - dragStart
@@ -434,9 +568,41 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 -- ============================================================
+-- FPS / RUNTIME UPDATER
+-- ============================================================
+local frameCount = 0
+local lastTime = os.clock()
+
+RunService.RenderStepped:Connect(function()
+    frameCount = frameCount + 1
+    local now = os.clock()
+    if now - lastTime >= 0.5 then
+        Stats.FPS = math.floor(frameCount / (now - lastTime))
+        frameCount = 0
+        lastTime = now
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        Stats.Runtime = os.clock() - Config.StartTime
+        local hrs = math.floor(Stats.Runtime / 3600)
+        local mins = math.floor((Stats.Runtime % 3600) / 60)
+        local secs = math.floor(Stats.Runtime % 60)
+
+        TaskCard.Text = Stats.CurrentTask
+        RuntimeCard.Text = string.format("%02d:%02d:%02d", hrs, mins, secs)
+        FPSCard.Text = tostring(Stats.FPS)
+        LevelCard.Text = tostring(GetPlayerLevelSafe and GetPlayerLevelSafe() or 1)
+        EnemiesCard.Text = tostring(Stats.EnemiesFound)
+    end
+end)
+
+-- ============================================================
 -- GAMEPLAY LOGIC
 -- ============================================================
-local function GetPlayerLevel()
+function GetPlayerLevelSafe()
     local stats = LocalPlayer:FindFirstChild("leaderstats")
     if stats and stats:FindFirstChild("Level") then
         return stats.Level.Value
@@ -445,22 +611,37 @@ local function GetPlayerLevel()
 end
 
 local function GetCurrentQuestEntry()
-    local level = GetPlayerLevel()
-    for _, entry in ipairs(QuestData[CurrentSea]) do
+    local level = GetPlayerLevelSafe()
+    local data = QuestData[CurrentSea]
+    if not data or #data == 0 then return nil end
+
+    -- Pass 1: exact level match
+    for _, entry in ipairs(data) do
         if level >= entry.minLv and level <= entry.maxLv then
             return entry
         end
     end
-    -- Fallback: highest available
+
+    -- Pass 2: any entry whose minLv is <= level (pick highest minLv)
     local best = nil
-    for _, entry in ipairs(QuestData[CurrentSea]) do
+    for _, entry in ipairs(data) do
         if level >= entry.minLv then
             if not best or entry.minLv > best.minLv then
                 best = entry
             end
         end
     end
-    return best
+    if best then return best end
+
+    -- Pass 3 (CRITICAL FIX for level 1): if level is below every minLv,
+    -- return the entry with the lowest minLv so quest flow still works.
+    local lowest = data[1]
+    for _, entry in ipairs(data) do
+        if entry.minLv < lowest.minLv then
+            lowest = entry
+        end
+    end
+    return lowest
 end
 
 local function GetEnemiesForQuest(questEntry)
@@ -519,24 +700,24 @@ local function AttackEnemy(enemy)
     end
 end
 
--- Main loop
 task.spawn(function()
     while true do
         task.wait(1)
         if not Config.AutoFarm then
-            StatusLabel.Text = "Status: Idle"
+            Stats.CurrentTask = "Idle"
+            Stats.EnemiesFound = 0
             continue
         end
 
-        local level = GetPlayerLevel()
+        local level = GetPlayerLevelSafe()
         local questEntry = GetCurrentQuestEntry()
         if not questEntry then
-            StatusLabel.Text = "Status: No quest for level " .. level
+            Stats.CurrentTask = "No quest data for sea " .. CurrentSea
             continue
         end
 
         QuestInfoLabel.Text = string.format(
-            "Current Quest: %s\nIsland: %s\nLevel Range: %d-%d\nTargets: %s",
+            "Quest: %s\nIsland: %s\nLevel Range: %d-%d\nTargets: %s",
             questEntry.questName,
             questEntry.island,
             questEntry.minLv,
@@ -544,7 +725,7 @@ task.spawn(function()
             table.concat(questEntry.mobs, ", ")
         )
 
-        StatusLabel.Text = "Status: Farming (" .. questEntry.island .. ")"
+        Stats.CurrentTask = string.format("Farming %s (%s)", questEntry.questName, questEntry.island)
 
         if Config.AutoQuest then
             local npc = GetQuestNPC(questEntry)
@@ -563,7 +744,8 @@ task.spawn(function()
 
         task.wait(0.8)
         local enemies = GetEnemiesForQuest(questEntry)
-        SetLog("Enemies found: " .. #enemies .. " | Level: " .. level)
+        Stats.EnemiesFound = #enemies
+        SetLog("Enemies: " .. #enemies .. " | Level: " .. level)
 
         for _, enemy in ipairs(enemies) do
             if not Config.AutoFarm then break end
@@ -573,4 +755,4 @@ task.spawn(function()
     end
 end)
 
-SetLog("Loaded. Sea " .. CurrentSea .. " | " .. #QuestData[CurrentSea] .. " quests available.")
+SetLog("Loaded. Sea " .. CurrentSea .. " | " .. #QuestData[CurrentSea] .. " quests.")
