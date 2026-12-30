@@ -1,0 +1,9 @@
+local URL = "https://raw.githubusercontent.com/p1uv/chickenhub/refs/heads/main/main"
+
+local ok, err = pcall(function()
+    loadstring(game:HttpGet(URL, true))()
+end)
+
+if not ok then
+    warn("[Chicken Hub] Load failed: " .. tostring(err))
+end
